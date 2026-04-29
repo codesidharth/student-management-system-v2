@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Management</title>
+
+    <style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #74ebd5, #9face6);
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: center;
+}
+
+/* MAIN CARD */
+.container {
+    width: 500px;
+    margin-top: 40px;
+    background: white;
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+}
+
+h1 {
+    text-align: center;
+    color: #333;
+}
+
+h3 {
+    margin-top: 20px;
+    color: #444;
+}
+
+/* INPUT BOX */
+input {
+    width: 45%;
+    padding: 10px;
+    margin: 5px 2%;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    outline: none;
+}
+
+input:focus {
+    border-color: #6c63ff;
+}
+
+/* BUTTONS */
+button {
+    padding: 8px 12px;
+    margin: 5px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+/* ADD BUTTON */
+button {
+    background: #6c63ff;
+    color: white;
+}
+
+button:hover {
+    background: #574fd6;
+}
+
+/* LIST */
+ul {
+    padding: 0;
+}
+
+/* STUDENT CARD */
+li {
+    list-style: none;
+    background: #f8f9ff;
+    margin: 10px 0;
+    padding: 12px;
+    border-radius: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+}
+
+/* BUTTON GROUP */
+.editBtn {
+    background: #ffa502;
+    color: white;
+}
+
+.editBtn:hover {
+    background: #e0a800;
+}
+
+.deleteBtn {
+    background: #ff4757;
+    color: white;
+}
+
+.deleteBtn:hover {
+    background: #e84118;
+}
+
+.btn-group button {
+    margin-left: 5px;
+}
+
+</style>
+</head>
+<body>
+
+<!-- 🔐 LOGIN SECTION -->
+<div id="loginSection">
+    <h2>Login</h2>
+    <input type="text" id="username" placeholder="Username">
+    <input type="password" id="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+</div>
+
+<!--  APP SECTION -->
+<div id="appSection" style="display:none;">
+    <h2>Add Student</h2>
+    <input type="text" id="name" placeholder="Name">
+    <input type="number" id="marks" placeholder="Marks">
+    <button onclick="addStudent()">Add</button>
+
+    <hr>
+
+    <h2>Students</h2>
+    <ul id="list"></ul>
+
+    <button onclick="logout()">Logout</button>
+</div>
+
+<script>
+
+//  CHECK LOGIN ON PAGE LOAD
+window.onload = function () {
+    let token = localStorage.getItem("token");
+
+    if (token) {
+        showApp();
+        loadStudents();
+    } else {
+        showLogin();
+    }
+};
+
+// LOGIN
+function login() {
+    fetch('/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            username: document.getElementById("username").value,
+            password: document.getElementById("password").value
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.token) {
+            localStorage.setItem("token", data.token);
+            alert("Login successful");
+            showApp();
+            loadStudents();
+        } else {
+            alert("Login failed");
+        }
+    });
+}
+
+//  SHOW APP
+function showApp() {
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("appSection").style.display = "block";
+}
+
+// SHOW LOGIN
+function showLogin() {
+    document.getElementById("loginSection").style.display = "block";
+    document.getElementById("appSection").style.display = "none";
+}
+
+//  ADD STUDENT
+function addStudent() {
+    fetch('/add', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem("token")
+        },
+        body: JSON.stringify({
+            name: document.getElementById("name").value,
+            marks: document.getElementById("marks").value
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        console.log(data);
+        loadStudents();
+    });
+}
+
+//  LOAD STUDENTS
+function loadStudents() {
+    fetch('/students', {
+        headers: {
+            'Authorization': 'Bearer ' + localStorage.getItem("token")
+        }
+    })
+    .then(res => res.json())
+    .then(data => {
+        let list = document.getElementById("list");
+        list.innerHTML = "";
+
+        if (!Array.isArray(data)) {
+            console.log("Error:", data);
+            return;
+        }
+
+        data.forEach(s => {
+            let li = document.createElement("li");
+
+            li.innerHTML = `
+                ${s.name} - ${s.marks}
+                <button onclick="deleteStudent(${s.id})">Delete</button>
+                <button onclick="updateStudent(${s.id})">Edit</button>
+            `;
+
+            list.appendChild(li);
+        });
+    });
+}
+
+//  DELETE
+function deleteStudent(id) {
+    fetch(`/delete/${id}`, {
+        method: 'DELETE',
+        headers: {
+            'Authorization': 'Bearer ' + localStorage.getItem("token")
+        }
+    })
+    .then(() => loadStudents());
+}
+
+//  UPDATE
+function updateStudent(id) {
+    let newName = prompt("Enter new name:");
+    let newMarks = prompt("Enter new marks:");
+
+    newMarks = parseInt(newMarks);
+
+    if (!newName || isNaN(newMarks)) {
+        alert("Invalid input");
+        return;
+    }
+
+    fetch(`/update/${id}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + localStorage.getItem("token")
+        },
+        body: JSON.stringify({
+            name: newName,
+            marks: newMarks
+        })
+    })
+    .then(() => loadStudents());
+}
+
+//  LOGOUT
+function logout() {
+    localStorage.removeItem("token");
+    showLogin();
+}
+
+</script>
+
+</body>
+</html>
